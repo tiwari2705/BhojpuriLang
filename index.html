@@ -56,13 +56,12 @@ tailwind.config = {
 </div>
 
 <script>
-// Global state
+    
 let variables = {};
 const RESERVED_KEYWORDS = ['le','dikha','suru','kar','bas','agar','nahi','to'];
 let programQueue = [];
 let isRunning = false;
 
-// Style sync
 (function(){
   const style = document.createElement('style');
   style.innerHTML = `
@@ -162,7 +161,6 @@ function waitForUserInput(varName){
   });
 }
 
-// Helper function to execute a single, non-control flow line
 async function executeSingleLine(line) {
   const parts = line.split(/\s+/).filter(Boolean);
   if (parts.length === 0) return;
@@ -189,23 +187,19 @@ async function executeSingleLine(line) {
   }
 }
 
-// CORRECTED helper function to extract block content
 function extractBlock(endMarker, queue) {
     let block = [];
-    let balance = 1; // Start with 1, as the opening brace '{' has already been consumed by the main loop
+    let balance = 1; 
     
-    // Extract lines until the block is closed
     while(queue.length > 0) {
         let line = queue.shift().trim();
         if (line === endMarker) {
             balance--;
             if (balance === 0) break;
         } else if (line === '{') {
-             // Handle nested blocks
              balance++;
         }
-        
-        // Only push non-control lines to the block content
+       
         if (line !== '{' && line !== '}') {
             block.push(line);
         }
@@ -217,7 +211,6 @@ function extractBlock(endMarker, queue) {
 }
 
 
-// Run BhojpureLang code - CORRECTED BLOCK LOGIC
 async function runCode(){
   if(isRunning){ displayMessage('ERROR: Code already running','error'); return;}
   const code = document.getElementById('codeInput').value;
@@ -250,41 +243,32 @@ async function runCode(){
         const condExpr = resolveExpression(condition[1]);
         const isTrue = new Function(`return ${condExpr}`)();
 
-        // 1. Consume the opening brace for the IF block
         const ifBlockStart = programQueue.shift();
         if(ifBlockStart !== '{') throw new Error("Expected '{' to start the 'agar' block.");
 
-        // 2. Extract the IF block lines
         const ifBlock = extractBlock('}', programQueue);
         
-        // 3. Check for 'nahi to' immediately after the closing '}'
         const nextLineAfterIfBlock = programQueue[0];
         const hasElse = nextLineAfterIfBlock && nextLineAfterIfBlock.startsWith('nahi to');
 
         if(isTrue){
-          // Execute IF block
           for (const ifLine of ifBlock) {
               await executeSingleLine(ifLine);
           }
           
-          // If there is an 'else', skip it and its block
           if(hasElse){
-             programQueue.shift(); // remove 'nahi to'
-             programQueue.shift(); // remove the opening '{' for ELSE
-             extractBlock('}', programQueue); // Discard the ELSE block
+             programQueue.shift(); 
+             programQueue.shift(); 
+             extractBlock('}', programQueue); 
           }
         } else {
-          // Condition is FALSE, skip IF block
-          
-          // Check for 'nahi to'
+        
           if(hasElse){
-             programQueue.shift(); // remove 'nahi to'
+             programQueue.shift(); 
              
-             // 4. Consume the opening brace for the ELSE block
              const elseBlockStart = programQueue.shift();
              if(elseBlockStart !== '{') throw new Error("Expected '{' to start the 'nahi to' block.");
-             
-             // 5. Execute ELSE block
+           
              const elseBlock = extractBlock('}', programQueue);
              for (const elseLine of elseBlock) {
                  await executeSingleLine(elseLine);
@@ -296,7 +280,6 @@ async function runCode(){
         throw new Error("'nahi to' must immediately follow a closed 'agar' block.");
       }
       else if(line==='{' || line==='}'){
-         // Ignore floating braces outside of agar/nahi to context
       }
       else {
         await executeSingleLine(line);
@@ -410,7 +393,6 @@ bas kar</textarea>
     </div>
 </footer>
 <script>
-    // set current year in footer
     document.getElementById('bl-year').textContent = new Date().getFullYear();
 </script>
 
