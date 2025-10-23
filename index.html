@@ -56,9 +56,8 @@ tailwind.config = {
 </div>
 
 <script>
-    
 let variables = {};
-const RESERVED_KEYWORDS = ['le','dikha','suru','kar','bas','agar','nahi','to'];
+const RESERVED_KEYWORDS = ['le','dikha','suru','kar','bas','agar','nahi','to','jabtak','khatam'];
 let programQueue = [];
 let isRunning = false;
 
@@ -162,30 +161,41 @@ function waitForUserInput(varName){
 }
 
 async function executeSingleLine(line) {
-  const parts = line.split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return;
-  const command = parts[0];
+    const trimmedLine = line.trim();
+    if(trimmedLine === '' || trimmedLine === '{' || trimmedLine === '}') return;
 
-  if (command === 'dikha') {
-    const content = parts.slice(1).join(' ');
-    let resolved = resolveExpression(content);
-    let result;
-    try { result = new Function(`return ${resolved}`)(); } catch { result = resolved; }
-    displayMessage(result);
-  } else if (line.includes('=')) {
-    const [v, e] = line.split('=').map(s => s.trim());
-    const varName = v.split(/\s+/)[0];
-    
-    if (RESERVED_KEYWORDS.includes(varName)) {
-        throw new Error(`Cannot use reserved keyword "${varName}" as a variable name.`);
-    }
-    const val = new Function(`return ${resolveExpression(e)}`)();
-    variables[varName] = val;
-    updateVariableDisplay();
-  } else {
+    const parts = trimmedLine.split(/\s+/).filter(Boolean);
+    const command = parts[0];
+
+    if (command === 'dikha') {
+        const content = parts.slice(1).join(' ');
+        let resolved = resolveExpression(content);
+        let result;
+        try { result = new Function(`return ${resolved}`)(); } catch { result = resolved; }
+        displayMessage(result);
+    } else if (line.includes('=')) {
+        const varName = line.split('=')[0].trim();
+        if (RESERVED_KEYWORDS.includes(varName)) {
+            throw new Error(`Cannot use reserved keyword "${varName}" as a variable name.`);
+        }
+        const valExpr = line.split('=').slice(1).join('=').trim();
+        const val = new Function(`return ${resolveExpression(valExpr)}`)();
+        variables[varName] = val;
+        updateVariableDisplay();
+    } else if (line.endsWith('++')) {
+         const varName = line.slice(0, -2).trim();
+         variables[varName] = (variables[varName] || 0) + 1;
+         updateVariableDisplay();
+    } else if (line.endsWith('--')) {
+         const varName = line.slice(0, -2).trim();
+         variables[varName] = (variables[varName] || 0) - 1;
+         updateVariableDisplay();
+    } else {
     throw new Error(`Unknown command or statement: ${line}`);
   }
-}
+ }
+
+
 
 function extractBlock(endMarker, queue) {
     let block = [];
@@ -209,7 +219,6 @@ function extractBlock(endMarker, queue) {
     
     return block.filter(l => l.length > 0); 
 }
-
 
 async function runCode(){
   if(isRunning){ displayMessage('ERROR: Code already running','error'); return;}
@@ -253,7 +262,7 @@ async function runCode(){
 
         if(isTrue){
           for (const ifLine of ifBlock) {
-              await executeSingleLine(ifLine);
+               await executeSingleLine(ifLine);
           }
           
           if(hasElse){
@@ -265,19 +274,42 @@ async function runCode(){
         
           if(hasElse){
              programQueue.shift(); 
-             
+              
              const elseBlockStart = programQueue.shift();
              if(elseBlockStart !== '{') throw new Error("Expected '{' to start the 'nahi to' block.");
-           
+            
              const elseBlock = extractBlock('}', programQueue);
              for (const elseLine of elseBlock) {
-                 await executeSingleLine(elseLine);
+                  await executeSingleLine(elseLine);
              }
           }
         }
       }
       else if(command==='nahi' && parts[1]==='to'){
         throw new Error("'nahi to' must immediately follow a closed 'agar' block.");
+      }
+      else if(command==='jabtak'){
+        const loopMatch = line.match(/\((.*)\)/);
+        if(!loopMatch) throw new Error("jabtak loop must have (init; condition; increment)");
+
+        const [init, condition, increment] = loopMatch[1].split(';').map(s => s.trim());
+        if(!init || !condition || !increment) throw new Error("jabtak loop syntax: (init; condition; increment)");
+
+        await executeSingleLine(init);
+
+        let loopBody = [];
+        while(programQueue.length > 0){
+            const loopLine = programQueue.shift().trim();
+            if(loopLine.toLowerCase() === 'khatam') break;
+            loopBody.push(loopLine);
+        }
+
+        while(new Function(`return ${resolveExpression(condition)}`)()) {
+            for(const loopLine of loopBody){
+                await executeSingleLine(loopLine);
+            }
+            await executeSingleLine(increment);
+        }
       }
       else if(line==='{' || line==='}'){
       }
@@ -303,34 +335,41 @@ suru kar
 bas kar`;
 };
 </script>
-
 <div class="mt-10 p-6 bg-gray-100 rounded-xl border border-gray-300">
     <h2 class="text-2xl font-bold text-gray-800 mb-6">BhojpuriLang Code Samples</h2>
     <p class="text-gray-700 mb-4">Copy the code snippets below to see how BhojpuriLang works.</p>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 
+        <!-- Hello World -->
         <div class="code-sample-card" onclick="copyCode(this)">
             <h3 class="font-semibold text-lg text-bhojpuri-dark mb-2">1. Hello World</h3>
-            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="Hello World Code Sample">suru kar
+            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="Hello World Code Sample">
+suru kar
     dikha "Namaste! (Hello World)"
-bas kar</textarea>
+bas kar
+            </textarea>
         </div>
 
+        <!-- Arithmetic Operations -->
         <div class="code-sample-card" onclick="copyCode(this)">
             <h3 class="font-semibold text-lg text-bhojpuri-dark mb-2">2. Arithmetic Operations</h3>
-            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="Arithmetic Code Sample">suru kar
+            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="Arithmetic Code Sample">
+suru kar
     a = 15
     b = 7
     dikha "Addition: " + (a + b)
     dikha "Multiplication: " + (a * b)
     dikha "Remainder: " + (a % b)
-bas kar</textarea>
+bas kar
+            </textarea>
         </div>
 
+        <!-- If/Else -->
         <div class="code-sample-card" onclick="copyCode(this)">
             <h3 class="font-semibold text-lg text-bhojpuri-dark mb-2">3. If/Else (Agar/Nahi To)</h3>
-            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="If/Else Code Sample">suru kar
+            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="If/Else Code Sample">
+suru kar
     le score
     
     agar (score > 50)
@@ -341,31 +380,50 @@ bas kar</textarea>
     {
         dikha "Fail ho gail! (Failed!)"
     }
-bas kar</textarea>
+bas kar
+            </textarea>
+        </div>
+
+        <!-- Loop Example -->
+        <div class="code-sample-card" onclick="copyCode(this)">
+            <h3 class="font-semibold text-lg text-bhojpuri-dark mb-2">4. Loop (Jabtak)</h3>
+            <textarea readonly class="w-full p-3 border border-gray-300 rounded-lg bg-white font-mono text-sm h-36 resize-none cursor-pointer hover:border-bhojpuri-primary transition duration-150" title="Loop Code Sample">
+suru kar
+    n = 5
+    i = 1
+
+    jabtak (i=1;i<n;i++)
+    {
+        dikha "Value of i: " + i
+        i++
+    }
+bas kar
+            </textarea>
         </div>
 
     </div>
 </div>
 
-
+<!-- Keywords & Symbols -->
 <div class="mt-10 p-6 bg-gray-100 rounded-xl border border-gray-300">
-<h2 class="text-2xl font-bold text-gray-800 mb-4">BhojpuriLang Keywords & Symbols</h2>
-<ul class="list-disc list-inside text-gray-700 font-mono space-y-1">
-<li><span class="text-bhojpuri-primary font-bold">suru kar</span> – Start of the program</li>
-<li><span class="text-bhojpuri-primary font-bold">bas kar</span> – End of the program</li>
-<li><span class="text-bhojpuri-primary font-bold">le &lt;variable&gt;</span> – Take input from user</li>
-<li><span class="text-bhojpuri-primary font-bold">dikha &lt;expression&gt;</span> – Display output</li>
-<li><span class="text-bhojpuri-primary font-bold">agar (condition) { ... }</span> – If condition is true (Supports multi-line block)</li>
-<li><span class="text-bhojpuri-primary font-bold">nahi to { ... }</span> – Else (Supports multi-line block)</li>
-<li><span class="text-bhojpuri-primary font-bold">=</span> – Assignment operator</li>
-<li><span class="text-bhojpuri-primary font-bold">+</span> – Addition / String Concatenation</li>
-<li><span class="text-bhojpuri-primary font-bold">-</span> – Subtraction</li>
-<li><span class="text-bhojpuri-primary font-bold">*</span> – Multiplication</li>
-<li><span class="text-bhojpuri-primary font-bold">/</span> – Division</li>
-</ul>
+    <h2 class="text-2xl font-bold text-gray-800 mb-4">BhojpuriLang Keywords & Symbols</h2>
+    <ul class="list-disc list-inside text-gray-700 font-mono space-y-1">
+        <li><span class="text-bhojpuri-primary font-bold">suru kar</span> – Start of the program</li>
+        <li><span class="text-bhojpuri-primary font-bold">bas kar</span> – End of the program</li>
+        <li><span class="text-bhojpuri-primary font-bold">le &lt;variable&gt;</span> – Take input from user</li>
+        <li><span class="text-bhojpuri-primary font-bold">dikha &lt;expression&gt;</span> – Display output</li>
+        <li><span class="text-bhojpuri-primary font-bold">agar (condition) { ... }</span> – If condition is true (Supports multi-line block)</li>
+        <li><span class="text-bhojpuri-primary font-bold">nahi to { ... }</span> – Else (Supports multi-line block)</li>
+        <li><span class="text-bhojpuri-primary font-bold">jabtak (condition) { ... }</span> – Loop until condition is false</li>
+        <li><span class="text-bhojpuri-primary font-bold">=</span> – Assignment operator</li>
+        <li><span class="text-bhojpuri-primary font-bold">++</span> – Increment variable by 1</li>
+        <li><span class="text-bhojpuri-primary font-bold">--</span> – Decrement variable by 1</li>
+        <li><span class="text-bhojpuri-primary font-bold">+</span> – Addition / String Concatenation</li>
+        <li><span class="text-bhojpuri-primary font-bold">-</span> – Subtraction</li>
+        <li><span class="text-bhojpuri-primary font-bold">*</span> – Multiplication</li>
+        <li><span class="text-bhojpuri-primary font-bold">/</span> – Division</li>
+    </ul>
 </div>
-
-
 
 <footer class="mt-10 border-t border-gray-200 pt-6">
     <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between text-sm text-gray-600">
@@ -392,6 +450,8 @@ bas kar</textarea>
         </div>
     </div>
 </footer>
+
+
 <script>
     document.getElementById('bl-year').textContent = new Date().getFullYear();
 </script>
