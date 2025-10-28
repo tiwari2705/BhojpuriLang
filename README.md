@@ -20,7 +20,7 @@ This is a single-file project. You don't need to install anything!
 
 1. **Clone the Repository:**
     ```bash
-    git clone [Your-Repo-Link-Here]
+    git clone https://github.com/tiwari2705/BhojpuriLang.git
     cd BhojpuriLang
     ```
 2. **Open the File:** Open `index.html` directly in any modern web browser (Chrome, Firefox, Edge).
@@ -69,3 +69,4 @@ suru kar
     }
 
 bas kar
+
